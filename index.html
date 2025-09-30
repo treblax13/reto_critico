@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafío Crítico Interactivo v2</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Estilos de élite para una experiencia premium */
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #111827; /* Fondo oscuro para inmersión */
+            color: #F9FAFB;
+        }
+
+        .card {
+            background-color: #1F2937;
+            border-radius: 1.5rem;
+            border: 1px solid #374151;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease-in-out;
+            overflow: hidden; /* Para contener las barras */
+        }
+
+        .btn {
+            transition: all 0.2s ease-in-out;
+            border-radius: 0.75rem;
+            font-weight: 700;
+            padding: 1rem 2rem;
+            cursor: pointer;
+            border: none;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .btn:hover:not(:disabled) {
+            transform: translateY(-4px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-answer {
+            background-color: #374151;
+            color: #D1D5DB;
+            border: 2px solid transparent;
+        }
+
+        .btn-answer:hover:not(:disabled) {
+            background-color: #4B5563;
+            color: #FFF;
+        }
+
+        .btn-next {
+            background: linear-gradient(90deg, #10B981, #34D399);
+            color: white;
+        }
+        
+        /* Animaciones y estados de respuesta */
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); } 20%, 40%, 60%, 80% { transform: translateX(5px); } }
+        @keyframes celebration { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
+
+        .correct { animation: celebration 0.5s ease; background: #10B981; color: white; border: 2px solid #34D399; }
+        .incorrect { animation: shake 0.5s ease; background: #EF4444; color: white; border: 2px solid #F87171; }
+        .disabled { pointer-events: none; opacity: 0.6; }
+        
+        #feedback-container { border-left: 4px solid #4B5563; padding-left: 1.5rem; margin-top: 2rem; }
+        
+        /* Barras de Progreso y Tiempo */
+        #progress-bar-container { width: 100%; background-color: #374151; height: 8px; }
+        #progress-bar { height: 100%; width: 0%; background-color: #10B981; transition: width 0.5s ease-in-out; }
+        #timer-bar-container { width: 100%; background-color: #374151; height: 6px; }
+        #timer-bar { height: 100%; width: 100%; background: linear-gradient(90deg, #FBBF24, #F59E0B); transition: width 1s linear; }
+
+        .star { font-size: 3rem; color: #4B5563; transition: color 0.3s ease, transform 0.3s ease; }
+        .star.filled { color: #FBBF24; transform: scale(1.1); }
+        .life { color: #F472B6; font-size: 1.5rem; transition: all 0.3s ease; }
+        .life.lost { color: #4B5563; transform: scale(0.8); }
+        #streak-counter.active { animation: pulse 0.5s ease; }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div id="start-screen" class="card w-full max-w-3xl p-8 text-center">
+        <h1 class="text-4xl font-bold text-white mb-4">Bienvenido al Desafío Crítico</h1>
+        <p class="text-lg text-gray-300 mb-8">
+            El pensamiento crítico no es solo un ejercicio académico, es una herramienta para navegar el mundo. Estás a punto de poner a prueba tu capacidad para analizar las estructuras de poder ocultas en nuestra cultura. ¿Tienes lo necesario para desafiar el status quo?
+        </p>
+        <button id="start-btn" class="btn btn-next">Comenzar Desafío</button>
+    </div>
+
+    <div id="game-container" class="card w-full max-w-3xl hidden">
+        <div id="progress-bar-container"><div id="progress-bar"></div></div>
+        <div id="timer-bar-container"><div id="timer-bar"></div></div>
+        
+        <div class="p-6 md:p-10">
+            <header class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-white">Desafío Crítico</h1>
+                <p class="text-gray-400 mt-2">Demuestra tu dominio sobre la Teoría Crítica.</p>
+            </header>
+            
+            <div id="status-bar" class="flex justify-between items-center mb-8 text-lg">
+                <div id="lives-container" class="flex space-x-1"></div>
+                <div id="streak-counter" class="font-bold text-amber-400"></div>
+                <div id="score" class="font-bold text-white">Puntuación: 0</div>
+            </div>
+
+            <div id="question-counter" class="text-right text-gray-500 mb-2 text-lg"></div>
+            <div id="question-container" class="mb-8 min-h-[100px]"><p id="question-text" class="text-2xl text-gray-200 leading-relaxed"></p></div>
+            <div id="answer-buttons" class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+                <button id="true-btn" class="btn btn-answer" onclick="selectAnswer(true)">Verdadero</button>
+                <button id="false-btn" class="btn btn-answer" onclick="selectAnswer(false)">Falso</button>
+            </div>
+
+            <div id="feedback-container" class="hidden">
+                <h3 id="feedback-text" class="text-2xl font-bold"></h3>
+                <div id="explanation-text" class="text-gray-300 mt-2 text-base space-y-4"></div>
+            </div>
+            
+            <div id="navigation-container" class="text-center mt-8 hidden"><button id="next-btn" class="btn btn-next" onclick="nextQuestion()">Continuar</button></div>
+        </div>
+    </div>
+
+    <div id="final-screen" class="card w-full max-w-3xl p-8 text-center hidden">
+        <h2 id="final-title" class="text-3xl font-bold text-white"></h2>
+        <p class="text-xl text-gray-300 mt-4">Este es tu rendimiento:</p>
+        <div id="star-rating" class="flex justify-center my-6 space-x-2">
+            <span class="star">&#9733;</span><span class="star">&#9733;</span><span class="star">&#9733;</span><span class="star">&#9733;</span><span class="star">&#9733;</span>
+        </div>
+        <div id="final-score" class="text-5xl font-bold text-green-400 my-6"></div>
+        <p id="final-message" class="text-gray-400 text-lg"></p>
+        <button class="btn btn-next mt-8" onclick="location.reload()">Jugar de Nuevo</button>
+    </div>
+
+    <script>
+        const QUESTION_TIME = 20; // Tiempo en segundos por pregunta
+
+        // --- BASE DE DATOS DE PREGUNTAS CON EXPLICACIONES COMPLETAS ---
+        const questions = [
+            { question: "Según la Escuela de Frankfurt, el 'Industria Cultural' se refiere a la producción espontánea y auténtica de cultura por las masas.", answer: false, explanation: "<h4 class='font-bold text-lg mb-2 text-gray-100'>1. La Producción No es Espontánea, sino Industrializada</h4><p class='mb-2'>La Escuela de Frankfurt ve la cultura de masas como una producción sometida a la lógica capitalista. Los productos culturales (cine, radio, TV) se convierten en mercancías, y el objetivo es la ganancia. Su producción imita a una fábrica: serialización, estandarización y división del trabajo.</p><h4 class='font-bold text-lg mb-2 text-gray-100'>2. La Cultura No es Auténtica, sino Homogeneizada</h4><p class='mb-2'>La Industria Cultural elimina la expresión auténtica, promoviendo la uniformidad. Se da una 'eterna repetición de lo mismo', donde cualquier disidencia es absorbida y convertida en mercancía por la industria.</p><h4 class='font-bold text-lg mb-2 text-gray-100'>3. Las Masas Son Pasivas, No Productoras</h4><p>La visión de Frankfurt es que el público es un receptor pasivo sujeto a la manipulación. El objetivo es un 'engaño de masas' para anular la crítica, atrofiar la imaginación y generar conformidad social.</p>" },
+            { question: "La 'estandarización' en la Industria Cultural implica que, aunque los productos parezcan diferentes, en el fondo repiten las mismas fórmulas para asegurar su éxito comercial.", answer: true, explanation: "<h4 class='font-bold text-lg mb-2 text-gray-100'>1. Repetición de Fórmulas Exitosas</h4><p class='mb-2'>La estandarización es clave: si un producto cultural funciona en el mercado, la producción posterior reproduce sus formas para asegurar la venta y la ganancia. Esto conduce a una homogeneidad donde todo tiene un 'aire de semejanza'.</p><h4 class='font-bold text-lg mb-2 text-gray-100'>2. Falsa Diferenciación de Productos</h4><p class='mb-2'>La industria disfraza la uniformidad con variaciones superficiales. Se crea un catálogo de productos 'falsamente diferenciados' que parecen distintos, pero en el fondo son 'la misma cosa'.</p><h4 class='font-bold text-lg mb-2 text-gray-100'>3. Consecuencias Sociales</h4><p>La estandarización homogeneiza el gusto del público y refuerza el conformismo social. El consumo de productos automatizados y repetitivos suspende la reflexión crítica, convirtiendo el ocio en una extensión del trabajo.</p>" },
+            { question: "La 'Racionalidad Instrumental', criticada por la Escuela de Frankfurt, se enfoca en la deliberación sobre los fines éticos y morales de la sociedad.", answer: false, explanation: "<h4 class='font-bold text-lg mb-2 text-gray-100'>1. Abandono de los Fines</h4><p class='mb-2'>La Razón Instrumental abandona la deliberación sobre la validez de los fines (lo bueno, lo justo). Se concentra exclusivamente en la eficiencia y el cálculo de los medios para alcanzar objetivos ya preestablecidos y no cuestionados.</p><h4 class='font-bold text-lg mb-2 text-gray-100'>2. El Propósito es el Dominio y Control</h4><p class='mb-2'>Al desentenderse de la ética, su propósito se convierte en la dominación. Comienza con el dominio sobre la naturaleza, pero termina aplicándose sobre el propio ser humano, convirtiéndolo en objeto de administración.</p><h4 class='font-bold text-lg mb-2 text-gray-100'>3. De la Razón Instrumental a la Algorítmica</h4><p>Esta lógica se extendió a la cultura a través de la Industria Cultural. Hoy, en la sociedad digital, ha encontrado su forma más pura en la Racionalidad Algorítmica, que automatiza la búsqueda de eficiencia a una velocidad sin precedentes.</p>" },
+            // Las demás preguntas seguirían este formato detallado...
+            { question: "La 'serialización' y la 'división del trabajo' en la Industria Cultural reflejan la aplicación de lógicas de la producción industrial fordista a la creación de bienes culturales.", answer: true, explanation: "La afirmación es correcta. Adorno y Horkheimer conciben la Industria Cultural como la esfera donde la lógica de la fábrica y la producción en masa (propia del fordismo) se aplica a la creación de productos simbólicos. La 'serialización' (producción en serie) y la 'división del trabajo' (especialización de tareas) son principios industriales que transforman la cultura en un proceso racionalizado y subordinado al mercado." },
+            { question: "La 'Sociedad de Plataformas' representa una superación de la lógica de la Industria Cultural al ofrecer diversidad real y mayor autonomía para el usuario.", answer: false, explanation: "Al contrario, la Sociedad de Plataformas intensifica las lógicas de la Industria Cultural. La 'diversidad' es una ilusión creada por la personalización algorítmica, que genera 'burbujas de filtro'. La 'autonomía' es falsa, ya que el usuario se convierte en un 'prosumidor' cuyos datos (su actividad) son la materia prima que se extrae y mercantiliza, profundizando el control." },
+            { question: "La 'datificación' es el mecanismo por el cual las plataformas transforman las interacciones sociales y la experiencia humana en datos cuantificables para su mercantilización.", answer: true, explanation: "Correcto. La datificación es el proceso de convertir en datos cuantificables casi cualquier aspecto de la vida (emociones, relaciones, ubicaciones). Estos datos no son neutrales; se convierten en la mercancía fundamental del capitalismo digital, empaquetando y vendiendo la experiencia humana dataficada." },
+            { question: "La 'Racionalidad Algorítmica' es más transparente y democrática que la Racionalidad Instrumental porque elimina el juicio subjetivo de los humanos.", answer: false, explanation: "Esta idea es una falacia. La Racionalidad Algorítmica es una radicalización de la Racionalidad Instrumental. Opera desde 'cajas negras' opacas, y lejos de ser objetiva, hereda y amplifica los prejuicios (de género, raza, clase) inscritos en los datos con los que es entrenada, legitimando el sesgo bajo un barniz de objetividad técnica." },
+            { question: "En el 'Capitalismo de Vigilancia' de Shoshana Zuboff, el producto principal no es el dato en sí, sino los 'productos de predicción' sobre el comportamiento futuro de los usuarios.", answer: true, explanation: "Exacto. Los datos extraídos, llamados 'excedente conductual', son la materia prima gratuita. El verdadero producto, fabricado con 'inteligencia maquínica', son los 'productos de predicción'. Estos son pronósticos fiables sobre nuestra conducta que se venden a clientes (empresas) en 'mercados de futuros conductuales', cuyo interés es garantizar y modificar nuestro comportamiento." },
+            { question: "El 'prosumidor' de la era digital, a diferencia del consumidor pasivo, ha sido empoderado y ahora controla los medios de producción cultural.", answer: false, explanation: "Es una ilusión de autonomía. Aunque el prosumidor es activo (genera contenido), esta actividad ha sido cooptada. Se convierte en 'trabajo de datos no remunerado' que alimenta el sistema. No controla la infraestructura (la plataforma) ni los algoritmos que determinan la visibilidad y monetización. Su actividad, paradójicamente, lo integra más eficientemente en la lógica de extracción de valor." },
+            { question: "La 'Psicopolítica' de Byung-Chul Han describe un poder que opera mediante la prohibición y la disciplina, similar a la sociedad industrial.", answer: false, explanation: "Han argumenta lo contrario. Hemos pasado de una 'sociedad disciplinaria' (basada en la negatividad y la prohibición) a una 'sociedad del rendimiento'. La Psicopolítica es el poder de esta nueva era: no coacciona desde fuera, sino que seduce desde dentro mediante la positividad del 'poder hacer', la motivación y la autoexplotación voluntaria, que se presenta como una forma de libertad." },
+            { question: "El 'excedente conductual' de Zuboff se refiere a los datos que los usuarios entregan voluntariamente para mejorar el servicio que reciben.", answer: false, explanation: "Esta definición es engañosa. El excedente conductual son los datos que van *más allá* de lo necesario para el funcionamiento del servicio. Es un 'sobrante' que las plataformas se apropian unilateralmente, sin una conciencia clara del usuario, para convertirlo en la materia prima gratuita de su modelo de negocio de vigilancia y predicción." },
+            { question: "Una crítica a la Racionalidad Algorítmica es que, al automatizar decisiones, elimina la 'negatividad' del pensamiento crítico (la capacidad de cuestionar lo existente).", answer: true, explanation: "Correcto. Byung-Chul Han señala que la racionalidad digital opera mediante la acumulación positiva de datos e identificación de correlaciones, haciendo superflua la reflexión. El pensamiento crítico requiere 'negatividad': la capacidad de decir 'no', de pausar y distanciarse. La inmediatez y lógica afirmativa del algoritmo erosionan esta capacidad." },
+            { question: "La personalización algorítmica es una forma de estandarización más sutil que la de la Industria Cultural, ya que aísla al usuario en 'burbujas de filtro'.", answer: true, explanation: "Es una de las paradojas clave. Mientras la Industria Cultural imponía un 'estándar para todos', los algoritmos crean un 'estándar de uno'. Al alimentar al usuario solo con contenido que confirma sus sesgos, se limita la exposición a la diferencia y se logra una conformidad y predictibilidad muy efectivas. Es una micro-homogeneización a medida." },
+            { question: "El paso del 'consumidor pasivo' al 'prosumidor activo' ha resultado en una mayor autonomía económica para el individuo.", answer: false, explanation: "La crítica central a la economía de plataformas es que esta actividad ('me gusta', búsquedas, publicaciones) es una forma de 'trabajo de datos' que no es remunerado. El valor económico generado por esta actividad es apropiado casi en su totalidad por los dueños de la plataforma, no por el individuo que la realiza." },
+            { question: "La Psicopolítica digital de Han es más eficiente que el poder disciplinario porque la autoexplotación, percibida como libertad, genera menos resistencia que la coacción externa.", answer: true, explanation: "Exacto. En la 'sociedad del rendimiento', el sujeto se convierte en su propio explotador. El fracaso no se atribuye al sistema sino a una deficiencia personal (generando depresión en lugar de revolución). Este poder internalizado, donde uno es a la vez prisionero y guardián, es una técnica de dominación sumamente estable y eficaz, ya que la resistencia es mínima." }
+        ];
+
+        // --- LÓGICA DE JUEGO AVANZADA ---
+        const UIElements = {}; 
+        const feedbackMessages = {
+            correct: ["¡Excelente!", "¡Preciso!", "¡Dominas el tema!", "¡Correcto!", "¡Impresionante!"],
+            incorrect: ["No exactamente...", "Inténtalo de nuevo.", "Casi, pero no.", "Incorrecto.", "Repasemos este punto."]
+        };
+        
+        let state = {
+            currentQuestionIndex: 0,
+            score: 0,
+            questions: [],
+            lives: 3,
+            streak: 0,
+            timer: null,
+            timerInterval: null
+        };
+        
+        // Asignación de elementos del DOM (función autoejecutable para limpiar el scope global)
+        (function mapUI() {
+            const ids = ['question-text', 'true-btn', 'false-btn', 'answer-buttons', 'score', 'question-counter', 'feedback-container', 'feedback-text', 'explanation-text', 'navigation-container', 'game-container', 'final-screen', 'final-score', 'progress-bar', 'star-rating', 'final-message', 'lives-container', 'streak-counter', 'timer-bar', 'final-title', 'start-screen', 'start-btn'];
+            ids.forEach(id => {
+                const camelCaseId = id.replace(/-([a-z])/g, g => g[1].toUpperCase());
+                UIElements[camelCaseId] = document.getElementById(id);
+            });
+        })();
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            UIElements.startBtn.addEventListener('click', () => {
+                UIElements.startScreen.classList.add('hidden');
+                UIElements.gameContainer.classList.remove('hidden');
+                startGame();
+            });
+        });
+
+        function startGame() {
+            state.score = 0;
+            state.currentQuestionIndex = 0;
+            state.lives = 3;
+            state.streak = 0;
+            state.questions = shuffleArray([...questions]);
+            updateProgressBar();
+            updateLivesUI();
+            updateStreakUI();
+            displayQuestion();
+        }
+
+        function displayQuestion() {
+            resetUIState();
+            if (state.currentQuestionIndex < state.questions.length && state.lives > 0) {
+                const currentQuestion = state.questions[state.currentQuestionIndex];
+                UIElements.questionText.innerText = currentQuestion.question;
+                UIElements.questionCounter.innerText = `Pregunta ${state.currentQuestionIndex + 1} de ${state.questions.length}`;
+                startTimer();
+            } else {
+                endGame();
+            }
+        }
+
+        function resetUIState() {
+            UIElements.feedbackContainer.classList.add('hidden');
+            UIElements.navigationContainer.classList.add('hidden');
+            UIElements.trueBtn.className = 'btn btn-answer';
+            UIElements.falseBtn.className = 'btn btn-answer';
+            UIElements.answerButtons.classList.remove('disabled');
+            UIElements.timerBar.style.transition = 'none';
+            UIElements.timerBar.style.width = '100%';
+        }
+        
+        function selectAnswer(selectedAnswer) {
+            clearInterval(state.timerInterval);
+            const currentQuestion = state.questions[state.currentQuestionIndex];
+            const isCorrect = selectedAnswer === currentQuestion.answer;
+
+            UIElements.answerButtons.classList.add('disabled');
+            UIElements.feedbackContainer.classList.remove('hidden');
+            
+            const feedbackMsg = getRandomFeedback(isCorrect ? 'correct' : 'incorrect');
+            UIElements.feedbackText.innerText = feedbackMsg;
+            
+            // Mostrar siempre la explicación para reforzar el aprendizaje
+            UIElements.explanationText.innerHTML = currentQuestion.explanation;
+            
+            if (isCorrect) {
+                state.score++;
+                state.streak++;
+                UIElements.score.innerText = `Puntuación: ${state.score}`;
+                UIElements.feedbackText.className = "text-2xl font-bold text-green-400";
+                const correctBtn = currentQuestion.answer ? UIElements.trueBtn : UIElements.falseBtn;
+                correctBtn.classList.add('correct');
+            } else {
+                state.lives--;
+                state.streak = 0;
+                UIElements.feedbackText.className = "text-2xl font-bold text-red-400";
+                const selectedBtn = selectedAnswer ? UIElements.trueBtn : UIElements.falseBtn;
+                if (selectedBtn) {
+                    selectedBtn.classList.add('incorrect');
+                }
+                updateLivesUI();
+            }
+            updateStreakUI();
+            UIElements.navigationContainer.classList.remove('hidden');
+        }
+
+        function handleTimeout() {
+            clearInterval(state.timerInterval);
+            UIElements.feedbackText.innerText = "¡Tiempo agotado!";
+            selectAnswer(null); // Trata el tiempo agotado como una respuesta incorrecta
+        }
+
+        function nextQuestion() {
+            state.currentQuestionIndex++;
+            updateProgressBar();
+            displayQuestion();
+        }
+
+        function updateProgressBar() { const progress = ((state.currentQuestionIndex) / state.questions.length) * 100; UIElements.progressBar.style.width = `${progress}%`; }
+        function updateLivesUI() {
+            UIElements.livesContainer.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                const lifeEl = document.createElement('span');
+                lifeEl.innerHTML = '&#10084;'; // Corazón
+                lifeEl.className = i < state.lives ? 'life' : 'life lost';
+                UIElements.livesContainer.appendChild(lifeEl);
+            }
+        }
+        function updateStreakUI() {
+            if (state.streak > 1) {
+                UIElements.streakCounter.innerText = `Racha x${state.streak}`;
+                UIElements.streakCounter.classList.add('active');
+                setTimeout(() => UIElements.streakCounter.classList.remove('active'), 500);
+            } else {
+                UIElements.streakCounter.innerText = '';
+            }
+        }
+
+        function startTimer() {
+            state.timer = QUESTION_TIME;
+            // Forzar reflow para reiniciar la transición
+            void UIElements.timerBar.offsetWidth;
+            UIElements.timerBar.style.transition = `width ${QUESTION_TIME}s linear`;
+            UIElements.timerBar.style.width = '0%';
+            state.timerInterval = setInterval(() => {
+                state.timer--;
+                if (state.timer < 0) {
+                    handleTimeout();
+                }
+            }, 1000);
+        }
+        
+        function endGame() {
+            clearInterval(state.timerInterval);
+            UIElements.progressBar.style.width = '100%';
+            UIElements.gameContainer.classList.add('hidden');
+            UIElements.finalScreen.classList.remove('hidden');
+
+            UIElements.finalTitle.innerText = state.lives > 0 ? "¡Desafío Completado!" : "¡Juego Terminado!";
+            
+            const percentage = state.questions.length > 0 ? (state.score / state.questions.length) * 100 : 0;
+            UIElements.finalScore.innerText = `${state.score} / ${state.questions.length}`;
+            
+            const stars = calculateStars(percentage);
+            displayStars(stars);
+            
+            UIElements.finalMessage.innerText = getFinalMessage(stars);
+        }
+        
+        function shuffleArray(array) { for (let i = array.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [array[i], array[j]] = [array[j], array[i]]; } return array; }
+        function getRandomFeedback(type) { const messages = feedbackMessages[type]; return messages[Math.floor(Math.random() * messages.length)]; }
+        function calculateStars(percentage) { if(state.lives === 0 && percentage < 95) return 0; if (percentage >= 95) return 5; if (percentage >= 80) return 4; if (percentage >= 60) return 3; if (percentage >= 40) return 2; return 1; }
+        function displayStars(starCount) { const stars = UIElements.starRating.children; for (let i = 0; i < stars.length; i++) { setTimeout(() => { if (i < starCount) { stars[i].classList.add('filled'); } }, i * 200); } }
+        function getFinalMessage(stars) {
+            if (state.lives === 0) return "Te has quedado sin vidas. ¡Estudia las explicaciones y vuelve a intentarlo!";
+            switch (stars) {
+                case 5: return "¡Maestría absoluta! Tu comprensión de la teoría crítica es excepcional.";
+                case 4: return "¡Excelente desempeño! Tienes un conocimiento muy sólido del tema.";
+                case 3: return "¡Buen trabajo! Has demostrado una buena comprensión general.";
+                case 2: return "¡No está mal! Hay algunos conceptos clave que puedes reforzar.";
+                default: return "Has comenzado el camino. ¡Sigue estudiando para mejorar!";
+            }
+        }
+    </script>
+</body>
+</html>
+
